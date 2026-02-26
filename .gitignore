@@ -2,6 +2,7 @@ __pycache__/
 logs/
 tmp_files/
 venv/
+.venv/
 
 .DS_Store
 .env
