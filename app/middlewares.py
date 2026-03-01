@@ -46,13 +46,14 @@ async def auth_middleware(request: Request, call_next) -> Response:
         user_response = (
             supabase
             .from_("users")
-            .select("user_id, username")
+            .select("user_id, username, role")
             .eq("auth_id", auth_user_response.user.id)
             .execute()
         )
 
-        request.state.user_id = user_response.data[0]["user_id"]
+        request.state.user_id  = user_response.data[0]["user_id"]
         request.state.username = user_response.data[0]["username"]
+        request.state.role     = user_response.data[0]["role"]
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -1,3 +1,12 @@
+from enum import Enum
+
+
+class UserRole(str, Enum):
+    COORDINATOR = "coordinator"
+    SUPERVISOR  = "supervisor"
+    STUDENT     = "student"
+
+
 # Embeddings
 DEFAULT_CHUNK_SIZE = 1024
 DEFAULT_CHUNK_OVERLAP = 200

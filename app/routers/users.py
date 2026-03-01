@@ -1,9 +1,11 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-from app.dependencies import get_supabase
+from app.constants import UserRole
+from app.dependencies import get_supabase, require_role
 
 router = APIRouter(
     prefix="/api/users",
@@ -11,6 +13,50 @@ router = APIRouter(
 )
 
 logger = logging.getLogger(__name__)
+
+
+@router.get("/me")
+async def get_me(request: Request) -> JSONResponse:
+    """Returns the current user's ID, username, and role."""
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={
+            "user_id":  request.state.user_id,
+            "username": request.state.username,
+            "role":     request.state.role,
+        }
+    )
+
+
+class AssignRoleRequest(BaseModel):
+    target_user_id: str
+    role: UserRole
+
+
+@router.patch("/role", dependencies=[require_role(UserRole.COORDINATOR)])
+async def assign_role(body: AssignRoleRequest) -> JSONResponse:
+    """Assigns a role to a user. Coordinator only."""
+    supabase = get_supabase()
+
+    response = (
+        supabase.table("users")
+        .update({"role": body.role})
+        .eq("user_id", body.target_user_id)
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
+    logger.debug(f"PATCH - {router.prefix}/role\nAssigned role '{body.role}' to user {body.target_user_id}")
+
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"message": f"Role updated to '{body.role}'"}
+    )
 
 
 @router.delete("/{user_id}")
