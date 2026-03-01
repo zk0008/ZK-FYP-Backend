@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.constants import UserRole
 from app.dependencies import get_supabase
 
 router = APIRouter(
@@ -68,10 +69,10 @@ async def send_invite(request: Request, body: SendInviteRequest) -> JSONResponse
 
         logger.debug(f"POST - {router.prefix}\nSending invite from {user_id} to {body.recipient_username} for chatroom {body.chatroom_id}")
 
-        # Get recipient user ID by username
+        # Get recipient user ID and role by username
         user_response = (
             supabase.table("users")
-            .select("user_id")
+            .select("user_id, role")
             .eq("username", body.recipient_username)
             .execute()
         )
@@ -83,6 +84,7 @@ async def send_invite(request: Request, body: SendInviteRequest) -> JSONResponse
             )
 
         recipient_id = user_response.data[0]["user_id"]
+        recipient_role = user_response.data[0]["role"]
 
         # Prevent self-invitation
         if recipient_id == user_id:
@@ -90,6 +92,15 @@ async def send_invite(request: Request, body: SendInviteRequest) -> JSONResponse
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="You cannot invite yourself to the chatroom."
             )
+
+        # Enforce role-based invite restrictions: supervisor and student can only invite students
+        sender_role = request.state.role
+        if sender_role in (UserRole.SUPERVISOR, UserRole.STUDENT):
+            if recipient_role != UserRole.STUDENT:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You can only invite students"
+                )
 
         # Check if recipient is already a member
         member_response = (

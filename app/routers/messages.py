@@ -43,6 +43,23 @@ async def send_message(
         username = request.state.username
         user_id = request.state.user_id
         supabase = get_supabase()
+
+        # Enforce readonly guard: reject POST if sender has readonly role_in_room (e.g. students in GLOBAL_BROADCAST)
+        member_response = (
+            supabase.table("members")
+            .select("role_in_room")
+            .eq("chatroom_id", chatroom_id)
+            .eq("user_id", user_id)
+            .single()
+            .execute()
+        )
+
+        if member_response.data and member_response.data["role_in_room"] == "readonly":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to post in this chatroom"
+            )
+
         is_groupgpt_message = "@groupgpt" in content.lower()  # Check for GroupGPT mention
 
         logger.debug(
