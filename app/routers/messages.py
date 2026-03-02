@@ -50,11 +50,10 @@ async def send_message(
             .select("role_in_room")
             .eq("chatroom_id", chatroom_id)
             .eq("user_id", user_id)
-            .single()
             .execute()
         )
 
-        if member_response.data and member_response.data["role_in_room"] == "readonly":
+        if member_response.data and member_response.data[0]["role_in_room"] == "readonly":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to post in this chatroom"
